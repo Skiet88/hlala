@@ -14,10 +14,12 @@ comes next, so you can lead the work forward without being told the next step.
   pushing or opening PRs, unless he has just told you to go ahead.
 - Once he says go, finish the whole task without check-ins, and explain the
   reasoning behind decisions, not just the output.
-- Pushing is allowed to `feature/backend-spring-boot` only, and only when he
-  confirms. Finish a piece of work, show him what changed, ask whether to push,
-  and push after he says yes. The same goes for commits and PRs: a "go" for a
-  task is not a go to push or open a PR.
+- Pushing is allowed to `feature/backend-spring-boot` (backend) and
+  `feature/frontend` (frontend) only, and only when he confirms, per push.
+  Finish a piece of work, show him what changed, ask whether to push, and push
+  after he says yes. The same goes for commits and PRs: a "go" for a task is
+  not a go to push or open a PR. Merging a PR is normally his action; only
+  merge it yourself when he says so in that message.
 - If a plan question is unanswered, ask again; never treat "continue" as a yes
   to it.
 - Commits must be authored by him, with no Claude co-author line:
@@ -148,38 +150,52 @@ Payout rules:
 
 ## Current state
 
-- Builds with Maven. All 40 tests pass (JUnit, Spring context, H2,
-  `SecurityConfig`), and the full journey was walked by hand against the running
-  app. CI runs `mvn test` on JDK 17 for every push and PR
-  (`.github/workflows/backend-ci.yml`).
-- Until the backend PR is merged, keep pushing backend work to
-  `feature/backend-spring-boot` (owner's instruction).
-- The backend is merged into `main` (PR #2). Backend work still goes on
-  `feature/backend-spring-boot`, kept in step with `main`, with a PR per phase.
-- Runs on Postgres from Flyway migrations alone (V1 to V4), checked against
-  Postgres 16. 43 tests pass in CI, including a Testcontainers Postgres
-  integration test and concurrency tests. Not yet pointed at the Supabase
-  project.
-- Testcontainers is pinned to 1.21.4 in the pom: the version Boot 3.3 brings
-  cannot talk to Docker 29 or newer.
-- **What comes next:** see ROADMAP.md. Phase 1 is in review (PR open); the
-  hosting decision is still the owner's. Phase 2 (real sign in) follows.
+- Builds with Maven. 43 tests pass (unit, Spring context, `SecurityConfig`,
+  concurrency), including a Testcontainers Postgres integration test. CI runs
+  `mvn test` on JDK 17 for every push and PR (`.github/workflows/backend-ci.yml`).
+  H2 is gone; every test runs on real Postgres.
+- Merged PRs: #2 (backend), #3 (Postgres/Flyway/locking/row level security).
+  Backend work goes on `feature/backend-spring-boot`, kept in step with
+  `main`, with a PR per phase.
+- Runs on Postgres from Flyway migrations alone (V1 to V4). Testcontainers is
+  pinned to 1.21.4 in the pom: the version Boot 3.3 brings cannot talk to
+  Docker 29 or newer.
+- **Deployed.** `backend/Dockerfile` builds the app for Render (multi-stage:
+  Maven/JDK to build, a slim JRE to run, non-root user). The Render service
+  `hlala` (Oregon, free tier) builds this image from `main` on every push.
+  Database: Supabase project `hlala` (Oregon, matching the app's region).
+- **No default Spring profile.** `application.yml` used to default to `local`,
+  which turns on the `X-Dev-User-Id` dev login; a deploy that forgot to set
+  `SPRING_PROFILES_ACTIVE` would have been wide open. Now there is no default:
+  with no profile set, there is no datasource either, so the app refuses to
+  start instead of running insecurely. Render sets `SPRING_PROFILES_ACTIVE=prod`.
+  Verified: no profile and no database configured fails fast
+  ("Failed to determine a suitable driver class"); `prod` profile against a
+  real Postgres applies all 4 migrations, serves `/listings`, and refuses the
+  dev header with 401.
+- `server.port` reads Render's `PORT` env var (falls back to 8080).
+  `spring.datasource.hikari.maximum-pool-size` defaults to 5 (`DB_POOL_SIZE`),
+  sized for Supabase's free tier pooler rather than Spring's default of 10.
+- **What comes next:** see ROADMAP.md. Phase 1's remaining item is confirming
+  the live Render deploy against Supabase. Phase 2 (real sign in) follows.
 
-## Running locally
+## Running it
 
-Nothing runs on the owner's machine. The database is Supabase Postgres (owner's
-decision), chosen so deployment is easy later.
+Nothing runs on the owner's machine. Tests run in GitHub Actions: the Spring
+test starts a throwaway Postgres with Testcontainers there, so CI needs Docker
+but the owner never does.
 
-- Tests run in GitHub Actions. The Spring test starts a throwaway Postgres with
-  Testcontainers there, so CI needs Docker but the owner never does.
-- The app connects to Supabase through `DATABASE_URL`, `DATABASE_USERNAME` and
-  `DATABASE_PASSWORD` (session pooler, port 5432, `sslmode=require`), and
-  Flyway applies the migrations on startup.
-- In the `local` profile it seeds two admins and one checker the first time and
-  prints their ids. Send a user id in the `X-Dev-User-Id` header
-to act as that user (`DevHeaderAuthenticationFilter`, local only). In `prod`
-nothing authenticates yet, so protected endpoints return 401 by design.
-`TenancyFlowIntegrationTest` shows the full API journey.
+- **Render** (`backend/Dockerfile`) builds and runs the app from `main`.
+  Environment variables set there: `SPRING_PROFILES_ACTIVE=prod`,
+  `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (Supabase session
+  pooler, port 5432, `sslmode=require`). Flyway applies the migrations on
+  startup; nothing authenticates yet, so every protected endpoint returns 401
+  by design until Phase 2.
+- The `local` profile (only reached by setting it explicitly, never by
+  default) seeds two admins and one checker the first time and prints their
+  ids, and trusts an `X-Dev-User-Id` header as identity
+  (`DevHeaderAuthenticationFilter`) for manual testing.
+  `TenancyFlowIntegrationTest` shows the full API journey.
 
 ## Not built yet
 
