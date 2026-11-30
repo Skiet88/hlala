@@ -20,6 +20,19 @@ spring:
       # per project; Spring's own default of 10 is more than it comfortably
       # shares across every service and every local/test run that connects.
       maximum-pool-size: ${DB_POOL_SIZE:5}
+  flyway:
+    # A brand new Supabase project is not a truly empty schema: its "enable
+    # row level security automatically" setting installs a small helper
+    # function (rls_auto_enable) in public before any migration runs. Flyway
+    # refuses to migrate a non-empty schema with no history table, so without
+    # this it fails on the very first deploy with "Found non-empty schema(s)".
+    # baseline-version is 0, not Flyway's own default of 1, so nothing is
+    # skipped: every real migration (V1 on) still runs in full. On a genuinely
+    # empty schema (CI's Testcontainers Postgres, a plain Postgres instance)
+    # this has no effect at all; Flyway only consults it when the schema is
+    # non-empty and ungoverned.
+    baseline-on-migrate: true
+    baseline-version: "0"
 
 server:
   # Render tells the container which port to listen on via PORT; 8080 is only
