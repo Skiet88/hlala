@@ -2,8 +2,10 @@ spring:
   application:
     name: hlala-backend
 
-  profiles:
-    active: local
+  # No default profile. The dev login (below) only turns on inside the local
+  # profile block, so an app started with no profile set has it off and no
+  # datasource configured, and fails to start instead of running unprotected.
+  # Render and any other real deployment must set SPRING_PROFILES_ACTIVE=prod.
   jpa:
     # Off: every DTO is built from data loaded inside the service transaction,
     # so nothing silently depends on lazy loading during view rendering.
@@ -12,6 +14,17 @@ spring:
       # Flyway owns the schema (src/main/resources/db/migration). Hibernate only
       # checks that the entities match it and refuses to start if they do not.
       ddl-auto: validate
+  datasource:
+    hikari:
+      # Supabase's free plan pooler allows a limited number of connections
+      # per project; Spring's own default of 10 is more than it comfortably
+      # shares across every service and every local/test run that connects.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+
+server:
+  # Render tells the container which port to listen on via PORT; 8080 is only
+  # the fallback for running the jar directly with no PORT set.
+  port: ${PORT:8080}
 
 ---
 spring:
