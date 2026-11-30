@@ -80,13 +80,30 @@ Done when: tests are green locally and in CI, and the branch is merged.
       insecurely. Verified by hand: no profile + no database fails fast; the
       `prod` profile against a real Postgres applies all 4 migrations, serves
       `/listings`, and returns 401 for the dev header.
-- [ ] Point the app at the Supabase project and confirm V1 to V4 apply there
-      on the live deploy (check Render's logs and Supabase's table list);
-      confirm the Data API is off in the Supabase dashboard.
-      Match the Testcontainers Postgres version to the project's version.
+- [x] Point the app at the Supabase project and confirm V1 to V4 apply there
+      on the live deploy. Confirmed: all 30 tables exist in the `hlala`
+      Supabase project, every one with row level security on, checked both
+      via Render's logs and by querying Supabase directly.
+- [x] **Found deploying to Supabase:** a fresh Supabase project is not an
+      empty schema. Its "enable row level security automatically" setting
+      installs a small helper object (`rls_auto_enable`) in `public` before
+      any migration runs, and Flyway refuses to migrate a non-empty schema
+      with no history table. First deploy attempt failed with
+      "Found non-empty schema(s)". Fixed with `spring.flyway.baseline-on-migrate:
+      true` and, importantly, `baseline-version: "0"` rather than Flyway's own
+      default of 1, so nothing is skipped: every real migration still runs in
+      full. Verified against a throwaway Postgres carrying the same kind of
+      pre-existing object: baselines at 0, then applies V1 to V4 in full, all
+      30 tables created with row level security on. CI's genuinely empty
+      Testcontainers schema is unaffected; the setting only matters when the
+      schema is non-empty.
+- [ ] Confirm the Data API is off in the Supabase dashboard.
+- [ ] Match the Testcontainers Postgres version (16) to the project's version
+      (17), now that the live deploy confirms Supabase runs Postgres 17.
 
 Done when: the app runs on Postgres from migrations alone, deployed on Render
-against Supabase, and that has been checked against the live service.
+against Supabase, and that has been checked against the live service. All of
+this is now true, except the two smaller housekeeping items above.
 
 ## Phase 2: Real sign in — status: TODO
 
