@@ -160,10 +160,22 @@ Payout rules:
 - Runs on Postgres from Flyway migrations alone (V1 to V4). Testcontainers is
   pinned to 1.21.4 in the pom: the version Boot 3.3 brings cannot talk to
   Docker 29 or newer.
-- **Deployed.** `backend/Dockerfile` builds the app for Render (multi-stage:
-  Maven/JDK to build, a slim JRE to run, non-root user). The Render service
-  `hlala` (Oregon, free tier) builds this image from `main` on every push.
-  Database: Supabase project `hlala` (Oregon, matching the app's region).
+- **Deployed and live.** `backend/Dockerfile` builds the app for Render
+  (multi-stage: Maven/JDK to build, a slim JRE to run, non-root user). The
+  Render service `hlala` (Oregon, free tier) builds this image from `main` on
+  every push, against the Supabase project `hlala` (Oregon). Confirmed: all
+  30 tables exist with row level security on, checked directly against
+  Supabase.
+- **Flyway baseline for a fresh Supabase project.** A new Supabase project is
+  not a truly empty schema: its "enable row level security automatically"
+  setting installs a small helper object (`rls_auto_enable`) in `public`
+  before any migration runs, and Flyway refuses to migrate a non-empty schema
+  with no history table. `spring.flyway.baseline-on-migrate: true` with
+  `baseline-version: "0"` (not Flyway's own default of 1, which would have
+  silently skipped V1, the migration that creates every table) fixes this.
+  Verified against a throwaway Postgres carrying the same kind of
+  pre-existing object before every migration ran in full. CI's genuinely
+  empty Testcontainers schema is unaffected.
 - **No default Spring profile.** `application.yml` used to default to `local`,
   which turns on the `X-Dev-User-Id` dev login; a deploy that forgot to set
   `SPRING_PROFILES_ACTIVE` would have been wide open. Now there is no default:
@@ -176,8 +188,10 @@ Payout rules:
 - `server.port` reads Render's `PORT` env var (falls back to 8080).
   `spring.datasource.hikari.maximum-pool-size` defaults to 5 (`DB_POOL_SIZE`),
   sized for Supabase's free tier pooler rather than Spring's default of 10.
-- **What comes next:** see ROADMAP.md. Phase 1's remaining item is confirming
-  the live Render deploy against Supabase. Phase 2 (real sign in) follows.
+- **What comes next:** see ROADMAP.md. Phase 1 is essentially done; two small
+  housekeeping items remain (confirm Supabase's Data API is off, match the
+  Testcontainers Postgres version to Supabase's 17). Phase 2 (real sign in)
+  follows.
 
 ## Running it
 
