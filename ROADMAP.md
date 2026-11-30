@@ -18,7 +18,10 @@ has the order of work.
 5. If work reveals the order below is wrong, say so and propose the change. Do
    not silently reorder.
 
-Last updated: 2026-11-23, Phase 1 built: Postgres (Supabase), Flyway V1 to V4, optimistic locking, row level security. PR #3 open; app hosting still open.
+Last updated: 2026-11-30, Phase 1: PR #3 merged. Backend deploys for real to
+Render (Dockerfile added) against Supabase. Pulled the unsafe default profile
+fix forward from Phase 2 because it blocked deploying safely. Confirming the
+live deploy is the one thing left in Phase 1.
 
 ## Why this order
 
@@ -46,7 +49,7 @@ The frontend can start once sign in exists, in parallel with phases 3 to 5.
 
 Done when: tests are green locally and in CI, and the branch is merged.
 
-## Phase 1: Real database — status: IN REVIEW (PR #3 open; Supabase hookup and app hosting still open)
+## Phase 1: Real database — status: IN REVIEW (confirming the live Render + Supabase deploy)
 
 - [x] Flyway migrations for the current schema; every profile now runs
       `ddl-auto=validate`. V1 baseline (foreign keys, uniqueness and CHECK rules),
@@ -62,13 +65,28 @@ Done when: tests are green locally and in CI, and the branch is merged.
 - [x] **OWNER DECISION, database:** Supabase Postgres.
 - [x] Row level security on every table (V4) so Supabase's Data API cannot
       reach the data; a test enforces it for future tables.
-- [ ] Point the app at the Supabase project and confirm V1 to V4 apply there;
-      turn off the Data API in the dashboard.
+- [x] **OWNER DECISION:** where the app itself is hosted: Render (free web
+      service `hlala`, Oregon, Docker runtime, building `backend/Dockerfile`
+      from `main`).
+- [x] `backend/Dockerfile` added (multi-stage: Maven/JDK to build, a slim JRE
+      to run, non-root user). `server.port` reads Render's `PORT`;
+      `DB_POOL_SIZE` (default 5) keeps the Hikari pool inside what Supabase's
+      free pooler shares across connections.
+- [x] **Found in this phase, pulled forward from Phase 2:** `application.yml`
+      defaulted to the `local` profile, which turns on the `X-Dev-User-Id` dev
+      login; a deploy that forgot to set `SPRING_PROFILES_ACTIVE` would have
+      been open to anyone. Fixed: no default profile, so with none set there
+      is also no datasource and the app refuses to start rather than run
+      insecurely. Verified by hand: no profile + no database fails fast; the
+      `prod` profile against a real Postgres applies all 4 migrations, serves
+      `/listings`, and returns 401 for the dev header.
+- [ ] Point the app at the Supabase project and confirm V1 to V4 apply there
+      on the live deploy (check Render's logs and Supabase's table list);
+      confirm the Data API is off in the Supabase dashboard.
       Match the Testcontainers Postgres version to the project's version.
-- [ ] **OWNER DECISION:** where the app itself is hosted (Render is already
-      connected to his account; other options are fine).
 
-Done when: the app runs on Postgres from migrations alone.
+Done when: the app runs on Postgres from migrations alone, deployed on Render
+against Supabase, and that has been checked against the live service.
 
 ## Phase 2: Real sign in — status: TODO
 
@@ -78,11 +96,12 @@ Done when: the app runs on Postgres from migrations alone.
 - [ ] Rate limit OTP requests and attempts per phone and per IP; lock after
       repeated failures. SIM swap fraud is real here, so treat this as security work.
 - [ ] Mark `User.phoneVerified` on success.
-- [ ] `application.yml` sets `spring.profiles.active: local` as the default, so
-      starting the app with no profile turns on the dev header (anyone can act
-      as any user id). Make prod safe by default: no default profile, or a
-      startup check that refuses dev auth unless the profile is exactly `local`.
-      Found in Phase 0.
+- [x] ~~`application.yml` sets `spring.profiles.active: local` as the default~~
+      Done in Phase 1, pulled forward because it blocked deploying safely: no
+      default profile now; with none set there is no datasource either, so the
+      app fails to start instead of running with the dev header open.
+- [ ] Replace the dev header entirely with real sign in (this phase's own work
+      below); the fix above only stopped it being the silent default.
 - [ ] Clients must handle 409 "try again" on writes (optimistic locking). Note
       for the frontend in Phase 7 as well.
 - [ ] **OWNER DECISION:** SMS provider (cost per message matters at this scale).
