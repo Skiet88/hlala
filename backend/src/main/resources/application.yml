@@ -39,6 +39,15 @@ server:
   # the fallback for running the jar directly with no PORT set.
   port: ${PORT:8080}
 
+hlala:
+  cors:
+    # Comma separated list of browser origins allowed to call this API
+    # (for example the frontend's Vercel URL). Empty by default: no
+    # cross-origin browser call is allowed anywhere, including prod, unless
+    # this is set explicitly. Server-to-server and curl-style calls are
+    # never affected by CORS; this only governs real browsers.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
 ---
 spring:
   config:

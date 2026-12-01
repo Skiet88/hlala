@@ -14,6 +14,11 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 import static org.springframework.security.web.util.matcher.AntPathRequestMatcher.antMatcher;
 
@@ -31,6 +36,15 @@ public class SecurityConfig {
     @Value("${hlala.dev-auth.enabled:false}")
     private boolean devAuthEnabled;
 
+    /**
+     * The browser origin(s) the frontend is served from (for example a Vercel
+     * deployment). Empty by default, which means no cross-origin browser call
+     * is allowed anywhere, including prod: a real deployment must set this
+     * explicitly rather than quietly allow every site on the internet.
+     */
+    @Value("${hlala.cors.allowed-origins:}")
+    private List<String> allowedOrigins;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository users, ProfileLookup lookup)
             throws Exception {
@@ -39,6 +53,7 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .cors(c -> c.configurationSource(corsConfigurationSource()))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(antMatcher(HttpMethod.POST, "/accounts")).permitAll()
@@ -52,5 +67,24 @@ public class SecurityConfig {
                     UsernamePasswordAuthenticationFilter.class);
         }
         return http.build();
+    }
+
+    /**
+     * No cookies are used (stateless token API), so allowCredentials stays
+     * off; that also means a wildcard origin would be safe, but an explicit
+     * list is kept anyway, so a stray misconfiguration cannot open this API
+     * to a page on an unrelated site.
+     */
+    private CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(allowedOrigins);
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Dev-User-Id"));
+        config.setAllowCredentials(false);
+        config.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 }
