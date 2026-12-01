@@ -18,9 +18,9 @@ has the order of work.
 5. If work reveals the order below is wrong, say so and propose the change. Do
    not silently reorder.
 
-Last updated: 2026-12-01. Phase 1 is live on Render against Supabase, CORS
-added so the frontend can call it. Phase 7 frontend built on sample data (PWA,
-all 30 screens); now merging into main so it can deploy on Vercel.
+Last updated: 2026-12-01. Backend live on Render against Supabase. Frontend
+live on Vercel (https://hlala.vercel.app), genuinely connected to the
+real backend (CORS added), checked end to end from a real network.
 
 ## Why this order
 
@@ -184,10 +184,12 @@ chat and payments.
       licensed partner (for example a bank escrow or trust account). Raise this
       before going live with real money; do not assume either way.
 
-## Phase 7: Frontend — status: IN PROGRESS (all screens built on sample data; real data waits on Phase 2)
+## Phase 7: Frontend — status: IN PROGRESS (live on Vercel, connected for real to the live backend)
 
-The owner chose to build the frontend now, before Phase 2, on a mock API.
-It lives in `frontend/` on the `feature/frontend` branch.
+The owner chose to build the frontend now, before Phase 2, and to run it
+against the real backend from the start rather than the mock, even though most
+screens still only show the public listing data Phase 1 serves. It is merged
+into `main` alongside the backend.
 
 - [x] **OWNER DECISION:** technology: a PWA (React, TypeScript, Vite).
 - [x] **OWNER DECISION:** screens run on a mock API behind an `ApiClient`
@@ -202,8 +204,23 @@ It lives in `frontend/` on the `feature/frontend` branch.
 - [x] Admin back office as a wide web layout (`/admin`).
 - [x] Tests: business rules, both API clients, user flows, every route (79).
       Frontend CI runs audit, type check, tests and build.
-- [ ] Switch screens to the real API as each backend call lands (Phase 2 on).
-      `VITE_API_MODE=http` already serves public listing browsing.
+- [x] **OWNER DECISION:** hosting: Vercel (its own project, not Render; the
+      backend stays on Render). `frontend/vercel.json` rewrites every path to
+      `index.html` so client side routes survive a refresh.
+- [x] **OWNER DECISION:** run against the real backend (`VITE_API_MODE=http`,
+      `VITE_API_BASE_URL=https://hlala.onrender.com`), not the mock, so public
+      listing browsing is genuinely live. Every other screen still shows the
+      honest "needs sign in" message until Phase 2, rather than pretending.
+- [x] CORS added on the backend (`CORS_ALLOWED_ORIGINS`) so the browser is
+      actually allowed to call it from the Vercel domain; empty by default
+      everywhere else, so nothing is silently opened up.
+- [x] Live at https://hlala.vercel.app, deploying from `main`.
+      Checked for real, not simulated: from a real network, the live backend's
+      preflight and GET both return a matching
+      `Access-Control-Allow-Origin: https://hlala.vercel.app`, and the
+      frontend site itself answers 200.
+- [ ] Switch the rest of the screens to the real API as each backend call
+      lands (Phase 2 on).
 - [ ] Backend gaps the screens need: richer listing summaries (today the client
       loads each listing in full), walking times and map positions, landlord
       display names, chat, wanted posts, saved searches and alerts,
@@ -211,8 +228,6 @@ It lives in `frontend/` on the `feature/frontend` branch.
 - [ ] Real map and walking routes (needs a map provider decision).
 - [ ] In app camera capture for checker and listing photos (Phase 3).
 - [ ] isiXhosa, once a fluent translator is available.
-- [ ] Deploy as a Render static site: build `npm ci && npm run build` in
-      `frontend`, publish `frontend/dist`, rewrite `/*` to `/index.html`.
 
 ## Phase 8: Launch readiness — status: TODO
 

@@ -154,9 +154,13 @@ Payout rules:
   concurrency), including a Testcontainers Postgres integration test. CI runs
   `mvn test` on JDK 17 for every push and PR (`.github/workflows/backend-ci.yml`).
   H2 is gone; every test runs on real Postgres.
-- Merged PRs: #2 (backend), #3 (Postgres/Flyway/locking/row level security).
-  Backend work goes on `feature/backend-spring-boot`, kept in step with
-  `main`, with a PR per phase.
+- Merged PRs: #2 (backend), #3 (Postgres/Flyway/locking/row level security),
+  #5 (Dockerfile, safe default profile), #7 (Flyway baseline fix), #8 (CORS),
+  #9 (the frontend, into `main`). Backend work goes on
+  `feature/backend-spring-boot`, kept in step with `main`, with a PR per
+  phase; a couple of these landed through a fresh branch instead when GitHub's
+  squash merging broke that branch's shared history with `main` (same
+  content, never a force push).
 - Runs on Postgres from Flyway migrations alone (V1 to V4). Testcontainers is
   pinned to 1.21.4 in the pom: the version Boot 3.3 brings cannot talk to
   Docker 29 or newer.
@@ -188,6 +192,12 @@ Payout rules:
 - `server.port` reads Render's `PORT` env var (falls back to 8080).
   `spring.datasource.hikari.maximum-pool-size` defaults to 5 (`DB_POOL_SIZE`),
   sized for Supabase's free tier pooler rather than Spring's default of 10.
+- **CORS.** `CORS_ALLOWED_ORIGINS` (comma separated) lists which browser
+  origins may call this API; empty by default everywhere, including prod, so
+  nothing is open unless set explicitly. No wildcard, no credentials (a
+  stateless token API). Render has it set to the frontend's Vercel domains.
+  Checked for real from a public network: preflight and the actual request
+  both come back with a matching `Access-Control-Allow-Origin`.
 - **What comes next:** see ROADMAP.md. Phase 1 is essentially done; two small
   housekeeping items remain (confirm Supabase's Data API is off, match the
   Testcontainers Postgres version to Supabase's 17). Phase 2 (real sign in)
@@ -213,12 +223,22 @@ but the owner never does.
 
 ## Frontend: `frontend/` (PWA: React, TypeScript, Vite)
 
-Owner's decisions: a PWA, a mock API until real sign in, English only for now.
+Owner's decisions: a PWA, run against the real backend (not the mock) from the
+start, English only for now, hosted on Vercel.
 
+- **Deployed and live.** Vercel project `hlala`, deploying from
+  `main`, at https://hlala.vercel.app. `frontend/vercel.json`
+  rewrites every path to `index.html` for client side routing. Production and
+  preview both set `VITE_API_MODE=http` and
+  `VITE_API_BASE_URL=https://hlala.onrender.com` as build time variables, so
+  the real app, not the mock, is what is actually live. Preview deployments
+  (one per pull request) sit behind Vercel's own sign in; production does
+  not, since it needs to be publicly browsable like the backend.
 - Screens only talk to the `ApiClient` interface (`src/api/ApiClient.ts`).
-  `MockApiClient` runs everything on sample data from the prototype;
-  `HttpApiClient` calls the backend and today only serves public listing
-  browsing, failing every other call with `NotAvailableYetError`. Pick with
+  `MockApiClient` runs everything on sample data from the prototype, and is
+  still what local work and the test suite run on; `HttpApiClient` is what is
+  live, and today only serves public listing browsing, failing every other
+  call with `NotAvailableYetError` rather than pretending. Pick with
   `VITE_API_MODE=mock|http` (see `.env.example`).
 - Business rules the UI shows live as pure functions in `src/domain` (money,
   meter split, move out settlement, deposit state words, filters), tested.
